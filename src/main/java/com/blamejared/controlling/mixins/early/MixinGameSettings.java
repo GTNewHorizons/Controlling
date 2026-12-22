@@ -43,6 +43,14 @@ public abstract class MixinGameSettings {
 
     @Redirect(
             method = "saveOptions",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/settings/KeyBinding;getKeyCode()I"))
+    private int controlling$saveRawKeyCode(KeyBinding keyBinding) {
+        return keyBinding instanceof ComboKeyBinding comboKeyBinding ? comboKeyBinding.controlling$getRawKeyCode()
+                : keyBinding.getKeyCode();
+    }
+
+    @Redirect(
+            method = "saveOptions",
             at = @At(value = "INVOKE", target = "Ljava/io/PrintWriter;println(Ljava/lang/String;)V"))
     private void controlling$saveModifierInline(PrintWriter printWriter, String line) {
         if (line.startsWith(KEY_OPTION_PREFIX)) {

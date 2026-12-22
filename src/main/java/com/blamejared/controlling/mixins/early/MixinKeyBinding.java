@@ -2,10 +2,13 @@ package com.blamejared.controlling.mixins.early;
 
 import java.util.List;
 
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiControls;
 import net.minecraft.client.settings.GameSettings;
 import net.minecraft.client.settings.KeyBinding;
 
 import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -19,6 +22,7 @@ import com.blamejared.controlling.api.IKeyConflictContext;
 import com.blamejared.controlling.api.KeyConflictContext;
 import com.blamejared.controlling.keybinding.ComboKeyBinding;
 import com.blamejared.controlling.keybinding.KeyModifier;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 
 @Mixin(KeyBinding.class)
 public abstract class MixinKeyBinding implements ComboKeyBinding {
@@ -58,7 +62,7 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
     private static void controlling$setKeyBindState(int keyCode, boolean pressed, CallbackInfo ci) {
         if (keyCode != 0) {
             for (KeyBinding keyBinding : keybindArray) {
-                if (keyBinding.getKeyCode() == keyCode) {
+                if (((ComboKeyBinding) keyBinding).controlling$getRawKeyCode() == keyCode) {
                     ((MixinKeyBinding) (Object) keyBinding).pressed = pressed
                             && controlling$isBindingActiveWithModifier(keyBinding, keyCode);
                 }
@@ -71,13 +75,27 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
     private static void controlling$onTick(int keyCode, CallbackInfo ci) {
         if (keyCode != 0) {
             for (KeyBinding keyBinding : keybindArray) {
-                if (keyBinding.getKeyCode() == keyCode
+                if (((ComboKeyBinding) keyBinding).controlling$getRawKeyCode() == keyCode
                         && controlling$isBindingActiveWithModifier(keyBinding, keyCode)) {
                     ((MixinKeyBinding) (Object) keyBinding).pressTime++;
                 }
             }
         }
         ci.cancel();
+    }
+
+    // Mods match bindings via `eventKey == binding.getKeyCode()` or `isKeyDown(binding.getKeyCode())`, so hide bindings
+    // the held input does not trigger. Saving and the Controls screen need the stored key code and are excluded.
+    // A binding still pressed keeps its key code, so `setKeyBindState(binding.getKeyCode(), false)` can release it.
+    @ModifyReturnValue(method = "getKeyCode", at = @At("RETURN"))
+    private int controlling$getKeyCode(int keyCode) {
+        final KeyBinding keyBinding = (KeyBinding) (Object) this;
+        if (controlling$isHeldInput(keyCode) && !keyBinding.getIsKeyPressed()
+                && !controlling$isControlsScreenOpen()
+                && !controlling$isBindingActiveWithModifier(keyBinding, keyCode)) {
+            return Keyboard.KEY_NONE;
+        }
+        return keyCode;
     }
 
     @Inject(method = "getIsKeyPressed", at = @At("HEAD"), cancellable = true)
@@ -129,6 +147,11 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
     }
 
     @Override
+    public int controlling$getRawKeyCode() {
+        return this.keyCode;
+    }
+
+    @Override
     public String controlling$getDisplayName() {
         final String keyName = GameSettings.getKeyDisplayString(this.keyCode);
         if (this.controlling$keyModifier == KeyModifier.NONE || this.keyCode == Keyboard.KEY_NONE) {
@@ -142,12 +165,9 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
         if (other == null) {
             return false;
         }
-        if (this.keyCode != other.getKeyCode() || this.keyCode == Keyboard.KEY_NONE) {
+        final ComboKeyBinding combo = (ComboKeyBinding) other;
+        if (this.keyCode == Keyboard.KEY_NONE || this.keyCode != combo.controlling$getRawKeyCode()) {
             return false;
-        }
-
-        if (!(other instanceof ComboKeyBinding combo)) {
-            return this.controlling$keyModifier == KeyModifier.NONE;
         }
         return this.controlling$keyModifier == combo.controlling$getKeyModifier() && controlling$contextsConflict(
                 this.controlling$conflictContext,
@@ -230,7 +250,7 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
         if (!combo.controlling$getConflictContext().isActive()) {
             return false;
         }
-        if (combo.controlling$getKeyModifier() == KeyModifier.NONE && keyBinding.getKeyCode() == inputKeyCode
+        if (combo.controlling$getKeyModifier() == KeyModifier.NONE && combo.controlling$getRawKeyCode() == inputKeyCode
                 && KeyModifier.isKeyCodeModifier(inputKeyCode)) {
             return true;
         }
@@ -244,11 +264,13 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
     @Unique
     private static boolean controlling$hasActiveModifiedSiblingBinding(KeyBinding keyBinding, int inputKeyCode) {
         for (KeyBinding otherBinding : keybindArray) {
-            if (otherBinding == keyBinding || otherBinding.getKeyCode() != inputKeyCode) {
+
+            final ComboKeyBinding comboKeyBinding = (ComboKeyBinding) otherBinding;
+            if (otherBinding == keyBinding || comboKeyBinding.controlling$getRawKeyCode() != inputKeyCode) {
                 continue;
             }
-            if (otherBinding instanceof ComboKeyBinding comboKeyBinding
-                    && comboKeyBinding.controlling$getKeyModifier() != KeyModifier.NONE
+
+            if (comboKeyBinding.controlling$getKeyModifier() != KeyModifier.NONE
                     && comboKeyBinding.controlling$getKeyModifier().isActive()
                     && comboKeyBinding.controlling$getConflictContext().isActive()) {
                 return true;
@@ -260,5 +282,35 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
     @Unique
     private static boolean controlling$contextsConflict(IKeyConflictContext a, IKeyConflictContext b) {
         return a.conflicts(b) || b.conflicts(a);
+    }
+
+    // The event check catches taps already released by the time the event is handled.
+    @Unique
+    private static boolean controlling$isHeldInput(int keyCode) {
+
+        if (keyCode == Keyboard.KEY_NONE) {
+            return false;
+        }
+
+        if (keyCode < 0) {
+            final int button = keyCode + 100;
+
+            if (button == Mouse.getEventButton() && Mouse.getEventButtonState()) {
+                return true;
+            }
+
+            return Mouse.isCreated() && Mouse.isButtonDown(button);
+        }
+
+        if (keyCode == Keyboard.getEventKey() && Keyboard.getEventKeyState()) {
+            return true;
+        }
+
+        return Keyboard.isCreated() && keyCode < Keyboard.KEYBOARD_SIZE && Keyboard.isKeyDown(keyCode);
+    }
+
+    @Unique
+    private static boolean controlling$isControlsScreenOpen() {
+        return Minecraft.getMinecraft().currentScreen instanceof GuiControls;
     }
 }
