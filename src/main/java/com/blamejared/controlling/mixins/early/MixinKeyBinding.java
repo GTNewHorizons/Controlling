@@ -15,6 +15,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import com.blamejared.controlling.api.IKeyConflictContext;
+import com.blamejared.controlling.api.KeyConflictContext;
 import com.blamejared.controlling.keybinding.ComboKeyBinding;
 import com.blamejared.controlling.keybinding.KeyModifier;
 
@@ -43,6 +45,8 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
     private boolean controlling$modifiersDisabled;
     @Unique
     private KeyModifier controlling$disabledDefaultKeyModifier = KeyModifier.NONE;
+    @Unique
+    private IKeyConflictContext controlling$conflictContext = KeyConflictContext.UNIVERSAL;
 
     @Inject(method = "<init>", at = @At("TAIL"))
     private void controlling$onInit(String description, int keyCode, String category, CallbackInfo ci) {
@@ -78,14 +82,14 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
 
     @Inject(method = "getIsKeyPressed", at = @At("HEAD"), cancellable = true)
     private void controlling$getIsKeyPressed(CallbackInfoReturnable<Boolean> cir) {
-        if (!this.controlling$isModifierActive()) {
+        if (!this.controlling$conflictContext.isActive() || !this.controlling$isModifierActive()) {
             cir.setReturnValue(false);
         }
     }
 
     @Inject(method = "isPressed", at = @At("HEAD"), cancellable = true)
     private void controlling$isPressed(CallbackInfoReturnable<Boolean> cir) {
-        if (!this.controlling$isModifierActive()) {
+        if (!this.controlling$conflictContext.isActive() || !this.controlling$isModifierActive()) {
             this.pressTime = 0;
             cir.setReturnValue(false);
         }
@@ -142,9 +146,12 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
             return false;
         }
 
-        final KeyModifier otherModifier = other instanceof ComboKeyBinding combo ? combo.controlling$getKeyModifier()
-                : KeyModifier.NONE;
-        return this.controlling$keyModifier == otherModifier;
+        if (!(other instanceof ComboKeyBinding combo)) {
+            return this.controlling$keyModifier == KeyModifier.NONE;
+        }
+        return this.controlling$keyModifier == combo.controlling$getKeyModifier() && controlling$contextsConflict(
+                this.controlling$conflictContext,
+                combo.controlling$getConflictContext());
     }
 
     @Override
@@ -205,10 +212,23 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
         }
     }
 
+    @Override
+    public IKeyConflictContext controlling$getConflictContext() {
+        return this.controlling$conflictContext;
+    }
+
+    @Override
+    public void controlling$setConflictContext(IKeyConflictContext context) {
+        this.controlling$conflictContext = context == null ? KeyConflictContext.UNIVERSAL : context;
+    }
+
     @Unique
     private static boolean controlling$isBindingActiveWithModifier(KeyBinding keyBinding, int inputKeyCode) {
         if (!(keyBinding instanceof ComboKeyBinding combo)) {
             return true;
+        }
+        if (!combo.controlling$getConflictContext().isActive()) {
+            return false;
         }
         if (combo.controlling$getKeyModifier() == KeyModifier.NONE && keyBinding.getKeyCode() == inputKeyCode
                 && KeyModifier.isKeyCodeModifier(inputKeyCode)) {
@@ -229,10 +249,16 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
             }
             if (otherBinding instanceof ComboKeyBinding comboKeyBinding
                     && comboKeyBinding.controlling$getKeyModifier() != KeyModifier.NONE
-                    && comboKeyBinding.controlling$getKeyModifier().isActive()) {
+                    && comboKeyBinding.controlling$getKeyModifier().isActive()
+                    && comboKeyBinding.controlling$getConflictContext().isActive()) {
                 return true;
             }
         }
         return false;
+    }
+
+    @Unique
+    private static boolean controlling$contextsConflict(IKeyConflictContext a, IKeyConflictContext b) {
+        return a.conflicts(b) || b.conflicts(a);
     }
 }
