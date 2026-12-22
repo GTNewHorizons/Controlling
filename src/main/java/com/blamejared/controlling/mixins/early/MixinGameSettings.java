@@ -16,6 +16,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.blamejared.controlling.keybinding.ComboKeyBinding;
 import com.blamejared.controlling.keybinding.KeyModifier;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 
 @Mixin(GameSettings.class)
@@ -41,12 +43,12 @@ public abstract class MixinGameSettings {
         }
     }
 
-    @Redirect(
+    @WrapOperation(
             method = "saveOptions",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/settings/KeyBinding;getKeyCode()I"))
-    private int controlling$saveRawKeyCode(KeyBinding keyBinding) {
+    private int controlling$saveRawKeyCode(KeyBinding keyBinding, Operation<Integer> original) {
         return keyBinding instanceof ComboKeyBinding comboKeyBinding ? comboKeyBinding.controlling$getRawKeyCode()
-                : keyBinding.getKeyCode();
+                : original.call(keyBinding);
     }
 
     @Redirect(

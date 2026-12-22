@@ -244,9 +244,7 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
 
     @Unique
     private static boolean controlling$isBindingActiveWithModifier(KeyBinding keyBinding, int inputKeyCode) {
-        if (!(keyBinding instanceof ComboKeyBinding combo)) {
-            return true;
-        }
+        final ComboKeyBinding combo = (ComboKeyBinding) keyBinding;
         if (!combo.controlling$getConflictContext().isActive()) {
             return false;
         }
