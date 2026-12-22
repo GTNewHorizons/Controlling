@@ -579,15 +579,15 @@ public class GuiVisualKeyboard {
             KeyModifier modifier = screen.getVisualKeyboardModifier();
             this.enabled = !modifier.matches(this.keyCode);
 
-            int bindings = this.getMatchingBindings(mc, modifier).size();
+            List<KeyBinding> bindings = this.getMatchingKeyBindings(mc, modifier);
             int color = KEY_NORMAL_COLOR;
             if (!this.enabled) {
                 color = KEY_DISABLED_COLOR;
             } else if (this.isSelected(screen, modifier)) {
                 color = KEY_SELECTED_COLOR;
-            } else if (bindings > 1) {
+            } else if (hasConflict(bindings)) {
                 color = KEY_CONFLICT_COLOR;
-            } else if (bindings == 1) {
+            } else if (!bindings.isEmpty()) {
                 color = KEY_BOUND_COLOR;
             } else if (this.contains(mouseX, mouseY)) {
                 color = KEY_HOVER_COLOR;
@@ -638,6 +638,18 @@ public class GuiVisualKeyboard {
                 }
             }
             return bindings;
+        }
+
+        private static boolean hasConflict(List<KeyBinding> bindings) {
+            for (int i = 0; i < bindings.size(); i++) {
+                for (int j = i + 1; j < bindings.size(); j++) {
+                    if (!(bindings.get(i) instanceof ComboKeyBinding comboKeyBinding)
+                            || comboKeyBinding.controlling$conflicts(bindings.get(j))) {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
     }
 

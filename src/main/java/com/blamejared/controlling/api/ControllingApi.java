@@ -99,4 +99,28 @@ public final class ControllingApi {
         return keyBinding instanceof ComboKeyBinding comboKeyBinding
                 && comboKeyBinding.controlling$areModifiersDisabled();
     }
+
+    /**
+     * Sets where the keybinding is used, see {@link IKeyConflictContext}. Defaults to
+     * {@link KeyConflictContext#UNIVERSAL}.
+     * <p>
+     * Not persisted: call this every session, e.g. during init.
+     *
+     * @return false when the keybinding does not support combos.
+     */
+    public static boolean setConflictContext(KeyBinding keyBinding, IKeyConflictContext context) {
+        if (!(keyBinding instanceof ComboKeyBinding comboKeyBinding)) {
+            return false;
+        }
+        comboKeyBinding.controlling$setConflictContext(context);
+        return true;
+    }
+
+    /**
+     * @return the keybinding's context, or {@link KeyConflictContext#UNIVERSAL} when combos are unavailable.
+     */
+    public static IKeyConflictContext getConflictContext(KeyBinding keyBinding) {
+        return keyBinding instanceof ComboKeyBinding comboKeyBinding ? comboKeyBinding.controlling$getConflictContext()
+                : KeyConflictContext.UNIVERSAL;
+    }
 }
