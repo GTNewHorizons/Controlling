@@ -15,6 +15,7 @@ import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.util.EnumChatFormatting;
 
 import org.apache.commons.lang3.ArrayUtils;
+import org.lwjgl.input.Keyboard;
 
 import com.blamejared.controlling.keybinding.ComboKeyBinding;
 
@@ -91,12 +92,14 @@ public class GuiNewKeyBindingList extends GuiKeyBindingList {
 
     @Override
     protected int getScrollBarX() {
-        return super.getScrollBarX() + 15 + 20;
+        // Keep the scroll bar just right of the list so it does not cover the Erase column
+        return this.width / 2 + this.getListWidth() / 2 + 2;
     }
 
     @Override
     public int getListWidth() {
-        return super.getListWidth() + 32;
+        // Widen the list so both the Reset and Erase buttons stay inside the clickable area
+        return super.getListWidth() + 120;
     }
 
     public List<IGuiListEntry> getAllEntries() {
@@ -200,14 +203,16 @@ public class GuiNewKeyBindingList extends GuiKeyBindingList {
         private final GuiButton btnChangeKeyBinding;
         private final GuiButton btnVisualKeyboard;
         private final GuiButton btnResetKeyBinding;
+        private final GuiButton btnEraseKeyBinding;
 
         private KeyEntry(final KeyBinding keyBinding, CategoryEntry categoryEntry) {
             this.keybinding = keyBinding;
             this.keyDesc = I18n.format(keyBinding.getKeyDescription());
             this.btnChangeKeyBinding = new GuiButton(2000, 0, 0, 75 + 20, 20, this.keyDesc);
-            this.btnVisualKeyboard = new GuiButton(2002, 0, 0, 18, 20, "");
-            this.categoryEntry = categoryEntry;
             this.btnResetKeyBinding = new GuiButton(2001, 0, 0, 50, 20, I18n.format("controls.reset"));
+            this.btnVisualKeyboard = new GuiButton(2002, 0, 0, 18, 20, "");
+            this.btnEraseKeyBinding = new GuiButton(2003, 0, 0, 50, 20, I18n.format("controls.erase"));
+            this.categoryEntry = categoryEntry;
         }
 
         @Override
@@ -229,6 +234,11 @@ public class GuiNewKeyBindingList extends GuiKeyBindingList {
                     ? !comboKeyBinding.controlling$isSetToDefaultValue()
                     : this.keybinding.getKeyCode() != this.keybinding.getKeyCodeDefault();
             this.btnResetKeyBinding.drawButton(mc, mouseX, mouseY);
+
+            this.btnEraseKeyBinding.xPosition = x + 276;
+            this.btnEraseKeyBinding.yPosition = y;
+            this.btnEraseKeyBinding.enabled = this.keybinding.getKeyCode() != Keyboard.KEY_NONE;
+            this.btnEraseKeyBinding.drawButton(mc, mouseX, mouseY);
 
             this.btnChangeKeyBinding.displayString = keybinding instanceof ComboKeyBinding comboKeyBinding
                     ? comboKeyBinding.controlling$getDisplayName()
@@ -387,6 +397,9 @@ public class GuiNewKeyBindingList extends GuiKeyBindingList {
                 mc.gameSettings.setOptionKeyBinding(this.keybinding, this.keybinding.getKeyCodeDefault());
                 KeyBinding.resetKeyBindingArrayAndHash();
                 return true;
+            } else if (this.btnEraseKeyBinding.mousePressed(mc, mouseX, mouseY)) {
+                GuiNewControls.eraseKeyBinding(this.keybinding, mc.gameSettings);
+                return true;
             }
 
             return false;
@@ -397,6 +410,7 @@ public class GuiNewKeyBindingList extends GuiKeyBindingList {
             this.btnChangeKeyBinding.mouseReleased(x, y);
             this.btnVisualKeyboard.mouseReleased(x, y);
             this.btnResetKeyBinding.mouseReleased(x, y);
+            this.btnEraseKeyBinding.mouseReleased(x, y);
         }
 
         public KeyBinding getKeybinding() {
