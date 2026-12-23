@@ -9,6 +9,7 @@ Controlling is a client-side quality-of-life mod for Minecraft 1.7.10 that repla
 - Filter to only conflicting bindings or only unbound bindings.
 - Sort keybindings in vanilla order, A-Z, or Z-A.
 - Reset individual keybindings or confirm-reset all keybindings.
+- Erase a keybind to `NONE` with the per-keybind Erase button.
 - Toggle default movement keys between QWERTY and AZERTY presets.
 - Use combo keybindings with modifier keys (`Ctrl`, `Shift`, `Alt`).
 - Bind keys from a visual keyboard overlay with main, numpad, and auxiliary key pages.
