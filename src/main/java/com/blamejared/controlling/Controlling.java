@@ -1,5 +1,7 @@
 package com.blamejared.controlling;
 
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.settings.GameSettings;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.launchwrapper.Launch;
 import net.minecraftforge.common.MinecraftForge;
@@ -9,6 +11,7 @@ import org.apache.logging.log4j.Logger;
 import org.lwjgl.input.Keyboard;
 
 import com.blamejared.controlling.api.ControllingApi;
+import com.blamejared.controlling.api.KeyConflictContext;
 import com.blamejared.controlling.events.ClientEventHandler;
 
 import cpw.mods.fml.client.registry.ClientRegistry;
@@ -32,9 +35,21 @@ public class Controlling {
         }
 
         MinecraftForge.EVENT_BUS.register(new ClientEventHandler());
+        registerVanillaConflictContexts();
 
         if (Boolean.TRUE.equals(Launch.blackboard.get("fml.deobfuscatedEnvironment"))) {
             registerDebugKeyBindings();
+        }
+    }
+
+    private static void registerVanillaConflictContexts() {
+        final GameSettings settings = Minecraft.getMinecraft().gameSettings;
+        final KeyBinding[] inGameBindings = { settings.keyBindForward, settings.keyBindLeft, settings.keyBindBack,
+                settings.keyBindRight, settings.keyBindJump, settings.keyBindSneak, settings.keyBindSprint,
+                settings.keyBindChat, settings.keyBindAttack, settings.keyBindUseItem, settings.keyBindPlayerList,
+                settings.keyBindCommand, settings.keyBindTogglePerspective, settings.keyBindSmoothCamera };
+        for (final KeyBinding keyBinding : inGameBindings) {
+            ControllingApi.setConflictContext(keyBinding, KeyConflictContext.IN_GAME);
         }
     }
 
