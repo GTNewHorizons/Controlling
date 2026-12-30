@@ -56,12 +56,12 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
     private IKeyConflictContext controlling$conflictContext = KeyConflictContext.UNIVERSAL;
 
     @Inject(method = "<init>", at = @At("RETURN"))
-    private void controlling$indexNewBinding(CallbackInfo ci) {
+    private void indexNewBinding(CallbackInfo ci) {
         controlling$bindingsByKeyCode.put(this.keyCode, (KeyBinding) (Object) this);
     }
 
     @Inject(method = "resetKeyBindingArrayAndHash", at = @At("RETURN"))
-    private static void controlling$rebuildBindingsByKeyCode(CallbackInfo ci) {
+    private static void rebuildBindingsByKeyCode(CallbackInfo ci) {
         controlling$bindingsByKeyCode.clear();
         for (final KeyBinding keyBinding : keybindArray) {
             controlling$bindingsByKeyCode.put(((MixinKeyBinding) (Object) keyBinding).keyCode, keyBinding);
@@ -69,7 +69,7 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
     }
 
     @Inject(method = "setKeyBindState", at = @At("HEAD"), cancellable = true)
-    private static void controlling$setKeyBindState(int keyCode, boolean pressed, CallbackInfo ci) {
+    private static void setKeyBindState(int keyCode, boolean pressed, CallbackInfo ci) {
         if (keyCode != 0) {
             for (final KeyBinding keyBinding : controlling$bindingsByKeyCode.get(keyCode)) {
                 ((MixinKeyBinding) (Object) keyBinding).pressed = pressed
@@ -80,7 +80,7 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
     }
 
     @Inject(method = "onTick", at = @At("HEAD"), cancellable = true)
-    private static void controlling$onTick(int keyCode, CallbackInfo ci) {
+    private static void onTick(int keyCode, CallbackInfo ci) {
         if (keyCode != 0) {
             for (final KeyBinding keyBinding : controlling$bindingsByKeyCode.get(keyCode)) {
                 if (controlling$isBindingActiveWithModifier(keyBinding, keyCode)) {
@@ -95,7 +95,7 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
     // the held input does not trigger. Saving and the Controls screen need the stored key code and are excluded.
     // A binding still pressed keeps its key code, so `setKeyBindState(binding.getKeyCode(), false)` can release it.
     @ModifyReturnValue(method = "getKeyCode", at = @At("RETURN"))
-    private int controlling$getKeyCode(int keyCode) {
+    private int getKeyCode(int keyCode) {
         final KeyBinding keyBinding = (KeyBinding) (Object) this;
         if (controlling$isHeldInput(keyCode) && !keyBinding.getIsKeyPressed()
                 && !controlling$isControlsScreenOpen()
@@ -106,14 +106,14 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
     }
 
     @Inject(method = "getIsKeyPressed", at = @At("HEAD"), cancellable = true)
-    private void controlling$getIsKeyPressed(CallbackInfoReturnable<Boolean> cir) {
+    private void getIsKeyPressed(CallbackInfoReturnable<Boolean> cir) {
         if (!this.controlling$conflictContext.isActive() || !this.controlling$isModifierActive()) {
             cir.setReturnValue(false);
         }
     }
 
     @Inject(method = "isPressed", at = @At("HEAD"), cancellable = true)
-    private void controlling$isPressed(CallbackInfoReturnable<Boolean> cir) {
+    private void isPressed(CallbackInfoReturnable<Boolean> cir) {
         if (!this.controlling$conflictContext.isActive() || !this.controlling$isModifierActive()) {
             this.pressTime = 0;
             cir.setReturnValue(false);
