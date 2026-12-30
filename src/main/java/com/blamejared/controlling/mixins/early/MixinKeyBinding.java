@@ -181,14 +181,6 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
     }
 
     @Override
-    public boolean controlling$hasKeyCodeModifierConflict(KeyBinding other) {
-        if (!this.controlling$conflicts(other)) {
-            return false;
-        }
-        return this.controlling$keyModifier != ((MixinKeyBinding) (Object) other).controlling$keyModifier;
-    }
-
-    @Override
     public boolean controlling$isSetToDefaultValue() {
         return this.keyCode == this.keyCodeDefault
                 && this.controlling$keyModifier == this.controlling$defaultKeyModifier;
