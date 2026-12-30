@@ -1,6 +1,5 @@
 package com.blamejared.controlling.mixins.early;
 
-import java.io.File;
 import java.io.PrintWriter;
 
 import net.minecraft.client.settings.GameSettings;
@@ -28,9 +27,6 @@ public abstract class MixinGameSettings {
 
     @Shadow
     public KeyBinding[] keyBindings;
-
-    @Shadow
-    private File optionsFile;
 
     @Inject(
             method = "loadOptions",

@@ -30,7 +30,6 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
     @Final
     @Shadow
     private static List<KeyBinding> keybindArray;
-
     @Shadow
     private int keyCode;
     @Final
@@ -51,12 +50,6 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
     private KeyModifier controlling$disabledDefaultKeyModifier = KeyModifier.NONE;
     @Unique
     private IKeyConflictContext controlling$conflictContext = KeyConflictContext.UNIVERSAL;
-
-    @Inject(method = "<init>", at = @At("TAIL"))
-    private void controlling$onInit(String description, int keyCode, String category, CallbackInfo ci) {
-        this.controlling$keyModifier = KeyModifier.NONE;
-        this.controlling$defaultKeyModifier = KeyModifier.NONE;
-    }
 
     @Inject(method = "setKeyBindState", at = @At("HEAD"), cancellable = true)
     private static void controlling$setKeyBindState(int keyCode, boolean pressed, CallbackInfo ci) {
