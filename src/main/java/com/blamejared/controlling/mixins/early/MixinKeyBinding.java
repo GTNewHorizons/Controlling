@@ -251,15 +251,11 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
         if (!mixinKey.controlling$conflictContext.isActive()) {
             return false;
         }
-        if (mixinKey.controlling$keyModifier == KeyModifier.NONE && mixinKey.keyCode == inputKeyCode
-                && KeyModifier.isKeyCodeModifier(inputKeyCode)) {
-            return true;
+        if (mixinKey.controlling$keyModifier != KeyModifier.NONE) {
+            return mixinKey.controlling$keyModifier.isActive();
         }
-        if (mixinKey.controlling$keyModifier == KeyModifier.NONE && !mixinKey.controlling$modifiersDisabled
-                && controlling$hasActiveModifiedSiblingBinding(keyBinding, inputKeyCode)) {
-            return false;
-        }
-        return mixinKey.controlling$isModifierActive();
+        return mixinKey.controlling$modifiersDisabled || KeyModifier.isKeyCodeModifier(inputKeyCode)
+                || !controlling$hasActiveModifiedSiblingBinding(keyBinding, inputKeyCode);
     }
 
     @Unique
