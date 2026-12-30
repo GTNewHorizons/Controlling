@@ -22,6 +22,7 @@ import com.blamejared.controlling.api.IKeyConflictContext;
 import com.blamejared.controlling.api.KeyConflictContext;
 import com.blamejared.controlling.keybinding.ComboKeyBinding;
 import com.blamejared.controlling.keybinding.KeyModifier;
+import com.google.common.collect.ArrayListMultimap;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 
 @Mixin(KeyBinding.class)
@@ -41,6 +42,9 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
     private int pressTime;
 
     @Unique
+    private static final ArrayListMultimap<Integer, KeyBinding> controlling$bindingsByKeyCode = ArrayListMultimap
+            .create();
+    @Unique
     private KeyModifier controlling$keyModifier = KeyModifier.NONE;
     @Unique
     private KeyModifier controlling$defaultKeyModifier = KeyModifier.NONE;
@@ -51,14 +55,25 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
     @Unique
     private IKeyConflictContext controlling$conflictContext = KeyConflictContext.UNIVERSAL;
 
+    @Inject(method = "<init>", at = @At("RETURN"))
+    private void controlling$indexNewBinding(CallbackInfo ci) {
+        controlling$bindingsByKeyCode.put(this.keyCode, (KeyBinding) (Object) this);
+    }
+
+    @Inject(method = "resetKeyBindingArrayAndHash", at = @At("RETURN"))
+    private static void controlling$rebuildBindingsByKeyCode(CallbackInfo ci) {
+        controlling$bindingsByKeyCode.clear();
+        for (final KeyBinding keyBinding : keybindArray) {
+            controlling$bindingsByKeyCode.put(((MixinKeyBinding) (Object) keyBinding).keyCode, keyBinding);
+        }
+    }
+
     @Inject(method = "setKeyBindState", at = @At("HEAD"), cancellable = true)
     private static void controlling$setKeyBindState(int keyCode, boolean pressed, CallbackInfo ci) {
         if (keyCode != 0) {
-            for (KeyBinding keyBinding : keybindArray) {
-                final MixinKeyBinding mixinKey = (MixinKeyBinding) (Object) keyBinding;
-                if (mixinKey.keyCode == keyCode) {
-                    mixinKey.pressed = pressed && controlling$isBindingActiveWithModifier(keyBinding, keyCode);
-                }
+            for (final KeyBinding keyBinding : controlling$bindingsByKeyCode.get(keyCode)) {
+                ((MixinKeyBinding) (Object) keyBinding).pressed = pressed
+                        && controlling$isBindingActiveWithModifier(keyBinding, keyCode);
             }
         }
         ci.cancel();
@@ -67,10 +82,9 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
     @Inject(method = "onTick", at = @At("HEAD"), cancellable = true)
     private static void controlling$onTick(int keyCode, CallbackInfo ci) {
         if (keyCode != 0) {
-            for (KeyBinding keyBinding : keybindArray) {
-                final MixinKeyBinding mixinKey = (MixinKeyBinding) (Object) keyBinding;
-                if (mixinKey.keyCode == keyCode && controlling$isBindingActiveWithModifier(keyBinding, keyCode)) {
-                    mixinKey.pressTime++;
+            for (final KeyBinding keyBinding : controlling$bindingsByKeyCode.get(keyCode)) {
+                if (controlling$isBindingActiveWithModifier(keyBinding, keyCode)) {
+                    ((MixinKeyBinding) (Object) keyBinding).pressTime++;
                 }
             }
         }
@@ -250,13 +264,11 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
 
     @Unique
     private static boolean controlling$hasActiveModifiedSiblingBinding(KeyBinding keyBinding, int inputKeyCode) {
-        for (final KeyBinding otherBinding : keybindArray) {
-
-            final MixinKeyBinding mixinKey = (MixinKeyBinding) (Object) otherBinding;
-            if (otherBinding == keyBinding || mixinKey.keyCode != inputKeyCode) {
+        for (final KeyBinding otherBinding : controlling$bindingsByKeyCode.get(inputKeyCode)) {
+            if (otherBinding == keyBinding) {
                 continue;
             }
-
+            final MixinKeyBinding mixinKey = (MixinKeyBinding) (Object) otherBinding;
             if (mixinKey.controlling$keyModifier != KeyModifier.NONE && mixinKey.controlling$keyModifier.isActive()
                     && mixinKey.controlling$conflictContext.isActive()) {
                 return true;
