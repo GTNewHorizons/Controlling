@@ -22,6 +22,7 @@ import com.blamejared.controlling.api.IKeyConflictContext;
 import com.blamejared.controlling.api.KeyConflictContext;
 import com.blamejared.controlling.keybinding.ComboKeyBinding;
 import com.blamejared.controlling.keybinding.KeyModifier;
+import com.google.common.collect.ArrayListMultimap;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 
 @Mixin(KeyBinding.class)
@@ -30,7 +31,6 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
     @Final
     @Shadow
     private static List<KeyBinding> keybindArray;
-
     @Shadow
     private int keyCode;
     @Final
@@ -42,6 +42,9 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
     private int pressTime;
 
     @Unique
+    private static final ArrayListMultimap<Integer, KeyBinding> controlling$bindingsByKeyCode = ArrayListMultimap
+            .create();
+    @Unique
     private KeyModifier controlling$keyModifier = KeyModifier.NONE;
     @Unique
     private KeyModifier controlling$defaultKeyModifier = KeyModifier.NONE;
@@ -52,31 +55,35 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
     @Unique
     private IKeyConflictContext controlling$conflictContext = KeyConflictContext.UNIVERSAL;
 
-    @Inject(method = "<init>", at = @At("TAIL"))
-    private void controlling$onInit(String description, int keyCode, String category, CallbackInfo ci) {
-        this.controlling$keyModifier = KeyModifier.NONE;
-        this.controlling$defaultKeyModifier = KeyModifier.NONE;
+    @Inject(method = "<init>", at = @At("RETURN"))
+    private void indexNewBinding(CallbackInfo ci) {
+        controlling$bindingsByKeyCode.put(this.keyCode, (KeyBinding) (Object) this);
+    }
+
+    @Inject(method = "resetKeyBindingArrayAndHash", at = @At("RETURN"))
+    private static void rebuildBindingsByKeyCode(CallbackInfo ci) {
+        controlling$bindingsByKeyCode.clear();
+        for (final KeyBinding keyBinding : keybindArray) {
+            controlling$bindingsByKeyCode.put(((MixinKeyBinding) (Object) keyBinding).keyCode, keyBinding);
+        }
     }
 
     @Inject(method = "setKeyBindState", at = @At("HEAD"), cancellable = true)
-    private static void controlling$setKeyBindState(int keyCode, boolean pressed, CallbackInfo ci) {
+    private static void setKeyBindState(int keyCode, boolean pressed, CallbackInfo ci) {
         if (keyCode != 0) {
-            for (KeyBinding keyBinding : keybindArray) {
-                if (((ComboKeyBinding) keyBinding).controlling$getRawKeyCode() == keyCode) {
-                    ((MixinKeyBinding) (Object) keyBinding).pressed = pressed
-                            && controlling$isBindingActiveWithModifier(keyBinding, keyCode);
-                }
+            for (final KeyBinding keyBinding : controlling$bindingsByKeyCode.get(keyCode)) {
+                ((MixinKeyBinding) (Object) keyBinding).pressed = pressed
+                        && controlling$isBindingActiveWithModifier(keyBinding, keyCode);
             }
         }
         ci.cancel();
     }
 
     @Inject(method = "onTick", at = @At("HEAD"), cancellable = true)
-    private static void controlling$onTick(int keyCode, CallbackInfo ci) {
+    private static void onTick(int keyCode, CallbackInfo ci) {
         if (keyCode != 0) {
-            for (KeyBinding keyBinding : keybindArray) {
-                if (((ComboKeyBinding) keyBinding).controlling$getRawKeyCode() == keyCode
-                        && controlling$isBindingActiveWithModifier(keyBinding, keyCode)) {
+            for (final KeyBinding keyBinding : controlling$bindingsByKeyCode.get(keyCode)) {
+                if (controlling$isBindingActiveWithModifier(keyBinding, keyCode)) {
                     ((MixinKeyBinding) (Object) keyBinding).pressTime++;
                 }
             }
@@ -88,7 +95,7 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
     // the held input does not trigger. Saving and the Controls screen need the stored key code and are excluded.
     // A binding still pressed keeps its key code, so `setKeyBindState(binding.getKeyCode(), false)` can release it.
     @ModifyReturnValue(method = "getKeyCode", at = @At("RETURN"))
-    private int controlling$getKeyCode(int keyCode) {
+    private int getKeyCode(int keyCode) {
         final KeyBinding keyBinding = (KeyBinding) (Object) this;
         if (controlling$isHeldInput(keyCode) && !keyBinding.getIsKeyPressed()
                 && !controlling$isControlsScreenOpen()
@@ -99,14 +106,14 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
     }
 
     @Inject(method = "getIsKeyPressed", at = @At("HEAD"), cancellable = true)
-    private void controlling$getIsKeyPressed(CallbackInfoReturnable<Boolean> cir) {
+    private void getIsKeyPressed(CallbackInfoReturnable<Boolean> cir) {
         if (!this.controlling$conflictContext.isActive() || !this.controlling$isModifierActive()) {
             cir.setReturnValue(false);
         }
     }
 
     @Inject(method = "isPressed", at = @At("HEAD"), cancellable = true)
-    private void controlling$isPressed(CallbackInfoReturnable<Boolean> cir) {
+    private void isPressed(CallbackInfoReturnable<Boolean> cir) {
         if (!this.controlling$conflictContext.isActive() || !this.controlling$isModifierActive()) {
             this.pressTime = 0;
             cir.setReturnValue(false);
@@ -165,24 +172,12 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
         if (other == null) {
             return false;
         }
-        final ComboKeyBinding combo = (ComboKeyBinding) other;
-        if (this.keyCode == Keyboard.KEY_NONE || this.keyCode != combo.controlling$getRawKeyCode()) {
+        final MixinKeyBinding mixinKey = (MixinKeyBinding) (Object) other;
+        if (this.keyCode == Keyboard.KEY_NONE || this.keyCode != mixinKey.keyCode) {
             return false;
         }
-        return this.controlling$keyModifier == combo.controlling$getKeyModifier() && controlling$contextsConflict(
-                this.controlling$conflictContext,
-                combo.controlling$getConflictContext());
-    }
-
-    @Override
-    public boolean controlling$hasKeyCodeModifierConflict(KeyBinding other) {
-        if (!(other instanceof ComboKeyBinding combo)) {
-            return false;
-        }
-        if (!this.controlling$conflicts(other)) {
-            return false;
-        }
-        return this.controlling$keyModifier != combo.controlling$getKeyModifier();
+        return this.controlling$keyModifier == mixinKey.controlling$keyModifier
+                && controlling$contextsConflict(this.controlling$conflictContext, mixinKey.controlling$conflictContext);
     }
 
     @Override
@@ -244,33 +239,26 @@ public abstract class MixinKeyBinding implements ComboKeyBinding {
 
     @Unique
     private static boolean controlling$isBindingActiveWithModifier(KeyBinding keyBinding, int inputKeyCode) {
-        final ComboKeyBinding combo = (ComboKeyBinding) keyBinding;
-        if (!combo.controlling$getConflictContext().isActive()) {
+        final MixinKeyBinding mixinKey = (MixinKeyBinding) (Object) keyBinding;
+        if (!mixinKey.controlling$conflictContext.isActive()) {
             return false;
         }
-        if (combo.controlling$getKeyModifier() == KeyModifier.NONE && combo.controlling$getRawKeyCode() == inputKeyCode
-                && KeyModifier.isKeyCodeModifier(inputKeyCode)) {
-            return true;
+        if (mixinKey.controlling$keyModifier != KeyModifier.NONE) {
+            return mixinKey.controlling$keyModifier.isActive();
         }
-        if (combo.controlling$getKeyModifier() == KeyModifier.NONE && !combo.controlling$areModifiersDisabled()
-                && controlling$hasActiveModifiedSiblingBinding(keyBinding, inputKeyCode)) {
-            return false;
-        }
-        return combo.controlling$isModifierActive();
+        return mixinKey.controlling$modifiersDisabled || KeyModifier.isKeyCodeModifier(inputKeyCode)
+                || !controlling$hasActiveModifiedSiblingBinding(keyBinding, inputKeyCode);
     }
 
     @Unique
     private static boolean controlling$hasActiveModifiedSiblingBinding(KeyBinding keyBinding, int inputKeyCode) {
-        for (KeyBinding otherBinding : keybindArray) {
-
-            final ComboKeyBinding comboKeyBinding = (ComboKeyBinding) otherBinding;
-            if (otherBinding == keyBinding || comboKeyBinding.controlling$getRawKeyCode() != inputKeyCode) {
+        for (final KeyBinding otherBinding : controlling$bindingsByKeyCode.get(inputKeyCode)) {
+            if (otherBinding == keyBinding) {
                 continue;
             }
-
-            if (comboKeyBinding.controlling$getKeyModifier() != KeyModifier.NONE
-                    && comboKeyBinding.controlling$getKeyModifier().isActive()
-                    && comboKeyBinding.controlling$getConflictContext().isActive()) {
+            final MixinKeyBinding mixinKey = (MixinKeyBinding) (Object) otherBinding;
+            if (mixinKey.controlling$keyModifier != KeyModifier.NONE && mixinKey.controlling$keyModifier.isActive()
+                    && mixinKey.controlling$conflictContext.isActive()) {
                 return true;
             }
         }

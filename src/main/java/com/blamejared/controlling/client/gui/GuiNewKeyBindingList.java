@@ -235,16 +235,14 @@ public class GuiNewKeyBindingList extends GuiKeyBindingList {
                     : GameSettings.getKeyDisplayString(this.keybinding.getKeyCode());
 
             boolean hasConflict = false;
-            boolean modConflict = true; // less severe form of conflict, like SHIFT conflicting with SHIFT+G
 
             if (this.keybinding.getKeyCode() != 0) {
                 for (KeyBinding key : mc.gameSettings.keyBindings) {
                     if (key != this.keybinding) {
-                        if (key instanceof ComboKeyBinding comboKeyBinding
-                                && keybinding instanceof ComboKeyBinding comboKeyBinding2) {
+                        if (key instanceof ComboKeyBinding comboKeyBinding) {
                             if (comboKeyBinding.controlling$conflicts(keybinding)) {
                                 hasConflict = true;
-                                modConflict &= comboKeyBinding2.controlling$hasKeyCodeModifierConflict(key);
+                                break;
                             }
                         } else if (this.keybinding.getKeyCode() == key.getKeyCode()) {
                             hasConflict = true;
@@ -289,9 +287,8 @@ public class GuiNewKeyBindingList extends GuiKeyBindingList {
                 prefix = EnumChatFormatting.YELLOW + "> " + EnumChatFormatting.RESET + EnumChatFormatting.UNDERLINE;
                 suffix = EnumChatFormatting.RESET.toString() + EnumChatFormatting.YELLOW + " <";
             } else if (hasConflict) {
-                EnumChatFormatting clr = modConflict ? EnumChatFormatting.GOLD : EnumChatFormatting.RED;
-                prefix = clr + "[ " + EnumChatFormatting.RESET;
-                suffix = clr + " ]";
+                prefix = EnumChatFormatting.RED + "[ " + EnumChatFormatting.RESET;
+                suffix = EnumChatFormatting.RED + " ]";
             }
             this.btnChangeKeyBinding.displayString = prefix + this.btnChangeKeyBinding.displayString + suffix;
 
