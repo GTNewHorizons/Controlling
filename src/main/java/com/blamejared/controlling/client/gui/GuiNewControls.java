@@ -422,9 +422,7 @@ public class GuiNewControls extends GuiControls {
                     : typedChar > 0 ? typedChar + 256 : Keyboard.KEY_NONE;
 
             if (keyCode == Keyboard.KEY_ESCAPE) {
-                if (comboKeyBinding != null) {
-                    comboKeyBinding.controlling$setKeyModifierAndCode(KeyModifier.NONE, Keyboard.KEY_NONE);
-                }
+                setErasedKeyBinding(this.buttonId);
                 this.options.setOptionKeyBinding(this.buttonId, Keyboard.KEY_NONE);
                 this.pendingBinding = null;
                 this.pendingModifier = KeyModifier.NONE;
@@ -576,6 +574,24 @@ public class GuiNewControls extends GuiControls {
             if (this.mc.currentScreen == null) {
                 this.mc.setIngameFocus();
             }
+        }
+    }
+
+    /**
+     * Erases a keybinding by setting its key to {@link Keyboard#KEY_NONE} and clearing any combo modifier, matching
+     * what pressing ESCAPE does while selecting a keybinding.
+     */
+    static void eraseKeyBinding(KeyBinding keyBinding, GameSettings options) {
+        setErasedKeyBinding(keyBinding);
+        options.setOptionKeyBinding(keyBinding, Keyboard.KEY_NONE);
+        KeyBinding.resetKeyBindingArrayAndHash();
+    }
+
+    static void setErasedKeyBinding(KeyBinding keyBinding) {
+        if (keyBinding instanceof ComboKeyBinding comboKeyBinding) {
+            comboKeyBinding.controlling$setKeyModifierAndCode(KeyModifier.NONE, Keyboard.KEY_NONE);
+        } else {
+            keyBinding.setKeyCode(Keyboard.KEY_NONE);
         }
     }
 
