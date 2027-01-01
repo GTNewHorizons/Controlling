@@ -34,10 +34,10 @@ public abstract class MixinGameSettings {
             method = "loadOptions",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/settings/KeyBinding;setKeyCode(I)V"))
     private void controlling$loadOptions(CallbackInfo ci, @Local KeyBinding keybinding, @Local String[] astring) {
-        if (astring.length > 2) {
-            if (keybinding instanceof ComboKeyBinding comboKeyBinding) {
-                comboKeyBinding.controlling$setKeyModifier(KeyModifier.fromSerializedName(astring[2]));
-            }
+        if (keybinding instanceof ComboKeyBinding comboKeyBinding) {
+            final KeyModifier modifier = astring.length > 2 ? KeyModifier.fromSerializedName(astring[2])
+                    : KeyModifier.NONE;
+            comboKeyBinding.controlling$setKeyModifier(modifier);
         }
     }
 
