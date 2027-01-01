@@ -51,3 +51,5 @@ ControllingApi.setModifiersDisabled(myKeyBinding, true);
 // Not persisted: call it every session, e.g. during init.
 ControllingApi.setConflictContext(myKeyBinding, KeyConflictContext.GUI);
 ```
+
+While a keybinding's key or mouse button is held but the keybinding is not active (its modifier is not held, a binding with an active modifier takes the same key, or its context is inactive), `KeyBinding.getKeyCode()` returns `Keyboard.KEY_NONE`, unless the keybinding is still pressed. This makes checks like `keyCode == myKeyBinding.getKeyCode()` and `Keyboard.isKeyDown(myKeyBinding.getKeyCode())` respect combos and contexts.

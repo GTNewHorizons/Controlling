@@ -16,6 +16,8 @@ public interface ComboKeyBinding {
 
     void controlling$setKeyModifierAndCode(KeyModifier keyModifier, int keyCode);
 
+    int controlling$getRawKeyCode();
+
     String controlling$getDisplayName();
 
     boolean controlling$conflicts(KeyBinding other);
