@@ -2,6 +2,8 @@ package com.blamejared.controlling.keybinding;
 
 import net.minecraft.client.settings.KeyBinding;
 
+import com.blamejared.controlling.api.IKeyConflictContext;
+
 public interface ComboKeyBinding {
 
     KeyModifier controlling$getKeyModifier();
@@ -29,4 +31,8 @@ public interface ComboKeyBinding {
     boolean controlling$areModifiersDisabled();
 
     void controlling$setModifiersDisabled(boolean disabled);
+
+    IKeyConflictContext controlling$getConflictContext();
+
+    void controlling$setConflictContext(IKeyConflictContext context);
 }

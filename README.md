@@ -27,6 +27,7 @@ Controlling exposes a small client-side API for combo keybindings in `com.blamej
 ```java
 import com.blamejared.controlling.api.ComboModifier;
 import com.blamejared.controlling.api.ControllingApi;
+import com.blamejared.controlling.api.KeyConflictContext;
 import org.lwjgl.input.Keyboard;
 
 // Set Ctrl as the default modifier for a key whose default key code is Keyboard.KEY_G.
@@ -40,4 +41,13 @@ ControllingApi.setComboKeyBinding(myKeyBinding, ComboModifier.SHIFT, Keyboard.KE
 // A modifier key alone (e.g. Shift) can still be bound as the key itself.
 // Not persisted: call it every session, e.g. during init. Passing false restores the default modifier.
 ControllingApi.setModifiersDisabled(myKeyBinding, true);
+
+// Mark a keybinding as used only while a screen is open. It no longer conflicts with IN_GAME keybindings on the
+// same key, and outside a screen its combo (e.g. Shift + A) does not block other keybindings on that key
+// (e.g. walking left with A while sneaking).
+// Vanilla does not update keybinding state while a screen is open (unless the screen sets allowUserInput), so
+// isPressed() and getIsKeyPressed() stay false: match the key in your screen's keyTyped instead,
+// e.g. keyCode == myKeyBinding.getKeyCode().
+// Not persisted: call it every session, e.g. during init.
+ControllingApi.setConflictContext(myKeyBinding, KeyConflictContext.GUI);
 ```
